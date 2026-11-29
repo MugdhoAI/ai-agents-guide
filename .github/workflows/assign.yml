@@ -6,6 +6,7 @@ on:
 
 permissions:
   issues: write
+  contents: read
 
 jobs:
   assign:
@@ -20,36 +21,57 @@ jobs:
             const { owner, repo } = context.repo;
             const issue = context.payload.issue;
             const user = context.payload.comment.user.login;
-            const firstLine = (context.payload.comment.body || '').trim().split('\n')[0].trim().toLowerCase();
-            if (firstLine !== '/assign') return;
+            const command = (context.payload.comment.body || '').trim().split('\n')[0].trim().toLowerCase();
+            if (command !== '/assign' && command !== '/unassign') return;
 
             const reply = (body) =>
               github.rest.issues.createComment({ owner, repo, issue_number: issue.number, body });
 
-            const currentAssignees = (issue.assignees || []).map((a) => a.login);
-            if (currentAssignees.length > 0) {
-              await reply(`@${user}, this issue is already assigned to ${currentAssignees.map((a) => '@' + a).join(', ')}. Please pick another open issue, or ask here if you think that is a mistake.`);
+            const assignees = (issue.assignees || []).map((a) => a.login);
+            const isMine = assignees.some((a) => a.toLowerCase() === user.toLowerCase());
+
+            if (command === '/unassign') {
+              if (!isMine) {
+                await reply(`@${user}, you are not assigned to this issue, so there is nothing to release.`);
+                return;
+              }
+              await github.rest.issues.removeAssignees({ owner, repo, issue_number: issue.number, assignees: [user] });
+              await reply(`@${user}, you have been unassigned from this issue. It is open for someone else to claim now.`);
               return;
             }
 
-            const mine = await github.rest.search.issuesAndPullRequests({
-              q: `repo:${owner}/${repo} is:issue is:open assignee:${user}`,
-            });
-            if (mine.data.total_count > 0) {
-              await reply(`@${user}, you are already assigned to an open issue in this repository. One issue at a time: finish or release that one first, then claim this one.`);
+            if (isMine) {
+              await reply(`@${user}, this issue is already assigned to you.`);
+              return;
+            }
+            if (assignees.length > 0) {
+              await reply(`@${user}, this issue is already assigned to ${assignees.map((a) => '@' + a).join(', ')}. Please pick another open issue, or ask here if you think that is a mistake.`);
+              return;
+            }
+
+            const mine = await github.rest.issues.listForRepo({ owner, repo, state: 'open', assignee: user, per_page: 100 });
+            const holding = mine.data.filter((i) => !i.pull_request && i.number !== issue.number);
+            if (holding.length > 0) {
+              await reply(`@${user}, you are already assigned to issue #${holding[0].number} in this repository. One issue at a time: finish it, or comment \`/unassign\` on it to release it, then claim this one.`);
               return;
             }
 
             let starred = false;
-            for (let page = 1; page <= 20 && !starred; page++) {
-              const res = await github.rest.activity.listStargazersForRepo({ owner, repo, per_page: 100, page });
-              starred = res.data.some((u) => u.login.toLowerCase() === user.toLowerCase());
-              if (res.data.length < 100) break;
+            try {
+              for (let page = 1; page <= 20; page++) {
+                const res = await github.rest.activity.listStargazersForRepo({ owner, repo, per_page: 100, page });
+                if (res.data.some((u) => u.login.toLowerCase() === user.toLowerCase())) { starred = true; break; }
+                if (res.data.length < 100) break;
+              }
+            } catch (error) {
+              core.error('Star verification failed: ' + error.message);
+              await reply(`@${user}, the bot could not verify your star because of a problem on its side, not yours. The maintainer has been notified by this thread and will assign you manually. You do not need to comment again.`);
+              return;
             }
             if (!starred) {
-              await reply(`@${user}, I could not verify a star from you on this repository. Please star the repository, wait a few minutes, then comment \`/assign\` again. If you have starred it and this keeps happening, say so here and the maintainer will assign you manually.`);
+              await reply(`@${user}, a star on this repository is required before the bot can assign an issue. Please star the repository, wait a few minutes, then comment \`/assign\` again.`);
               return;
             }
 
             await github.rest.issues.addAssignees({ owner, repo, issue_number: issue.number, assignees: [user] });
-            await reply(`@${user}, you are assigned to this issue. Please read CONTRIBUTING.md before you start, work on a branch from \`main\`, and open your pull request with \`Closes #${issue.number}\` when you are ready. If you get stuck or cannot finish, say so here so the issue can be reopened for someone else.`);
+            await reply(`@${user}, you are assigned to this issue. Please read CONTRIBUTING.md before you start, work on a branch from \`main\`, and open your pull request with \`Closes #${issue.number}\` when you are ready. If you cannot finish, comment \`/unassign\` here to release the issue for someone else.`);
