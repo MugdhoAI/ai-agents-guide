@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Process the /assign command
         uses: actions/github-script@v7
+        env:
+          BOT_TOKEN: ${{ secrets.ASSIGN_BOT_TOKEN }}
         with:
           script: |
             const { owner, repo } = context.repo;
@@ -58,8 +60,11 @@ jobs:
 
             let starred = false;
             try {
+              if (!process.env.BOT_TOKEN) throw new Error('ASSIGN_BOT_TOKEN secret is not set');
+              const { getOctokit } = require('@actions/github');
+              const userClient = getOctokit(process.env.BOT_TOKEN);
               for (let page = 1; page <= 20; page++) {
-                const res = await github.rest.activity.listStargazersForRepo({ owner, repo, per_page: 100, page });
+                const res = await userClient.rest.activity.listStargazersForRepo({ owner, repo, per_page: 100, page });
                 if (res.data.some((u) => u.login.toLowerCase() === user.toLowerCase())) { starred = true; break; }
                 if (res.data.length < 100) break;
               }
