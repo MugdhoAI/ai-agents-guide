@@ -1,0 +1,41 @@
+name: Welcome
+
+on:
+  issues:
+    types: [opened]
+  pull_request_target:
+    types: [opened]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  welcome:
+    name: Greet first-time contributors
+    runs-on: ubuntu-latest
+    steps:
+      - name: Welcome a first issue or pull request
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const isPR = Boolean(context.payload.pull_request);
+            const item = isPR ? context.payload.pull_request : context.payload.issue;
+            const author = item.user.login;
+            if (item.user.type === 'Bot') return;
+
+            let first = false;
+            if (isPR) {
+              const res = await github.rest.pulls.list({ owner, repo, state: 'all', per_page: 100 });
+              first = res.data.filter((p) => p.user.login === author).length === 1;
+            } else {
+              const res = await github.rest.issues.listForRepo({ owner, repo, creator: author, state: 'all', per_page: 100 });
+              first = res.data.filter((i) => !i.pull_request).length === 1;
+            }
+            if (!first) return;
+
+            const body = isPR
+              ? `Welcome, @${author}, and thank you for your first pull request here. The automated checks will run on it, and the maintainer will review it. If anything is unclear, ask in this thread.`
+              : `Welcome, @${author}, and thank you for opening your first issue here. If you would like to work on it yourself, comment \`/assign\` and the bot will assign it to you once you have starred the repository. The process is described in CONTRIBUTING.md.`;
+            await github.rest.issues.createComment({ owner, repo, issue_number: item.number, body });
