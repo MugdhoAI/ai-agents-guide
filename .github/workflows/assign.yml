@@ -61,12 +61,18 @@ jobs:
             let starred = false;
             try {
               if (!process.env.BOT_TOKEN) throw new Error('ASSIGN_BOT_TOKEN secret is not set');
-              const { getOctokit } = require('@actions/github');
-              const userClient = getOctokit(process.env.BOT_TOKEN);
               for (let page = 1; page <= 20; page++) {
-                const res = await userClient.rest.activity.listStargazersForRepo({ owner, repo, per_page: 100, page });
-                if (res.data.some((u) => u.login.toLowerCase() === user.toLowerCase())) { starred = true; break; }
-                if (res.data.length < 100) break;
+                const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/stargazers?per_page=100&page=${page}`, {
+                  headers: {
+                    Authorization: `Bearer ${process.env.BOT_TOKEN}`,
+                    Accept: 'application/vnd.github+json',
+                    'X-GitHub-Api-Version': '2022-11-28',
+                  },
+                });
+                if (!res.ok) throw new Error(`stargazer lookup returned status ${res.status}`);
+                const gazers = await res.json();
+                if (gazers.some((u) => u.login.toLowerCase() === user.toLowerCase())) { starred = true; break; }
+                if (gazers.length < 100) break;
               }
             } catch (error) {
               core.error('Star verification failed: ' + error.message);
