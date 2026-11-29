@@ -29,7 +29,7 @@ Do not start work on an issue before it is assigned to you. Other contributors m
 
 3. The bot verifies that you starred the repository and that you are not already assigned to another open issue here, then assigns the issue to you. One open issue per contributor at a time.
 4. If the bot cannot verify your star, star the repository, wait a few minutes, and comment `/assign` once more.
-5. If you cannot finish, say so in the issue so it can be reopened. If an assigned issue has no visible progress for 7 days, it may be unassigned and returned to the pool.
+5. If you cannot finish, comment `/unassign` on the issue to release it, or ask in the issue if you are stuck and want help first. If an assigned issue has no visible progress for 7 days, it may be unassigned and returned to the pool.
 
 Questions about an issue belong in that issue. Ask before guessing.
 
