@@ -34,11 +34,13 @@ function makeElement() {
         classList: makeClassList(),
         textContent: '',
         listeners: {},
+        attrs: {},
+        focused: false,
         addEventListener(type, fn) {
             (this.listeners[type] = this.listeners[type] || []).push(fn);
         },
-        setAttribute() {},
-        focus() {},
+        setAttribute(name, value) { this.attrs[name] = value; },
+        focus() { this.focused = true; },
         querySelector: () => null,
         querySelectorAll: () => [],
     };
@@ -55,11 +57,16 @@ function loadPage(storage, options = {}) {
     const nav = makeElement();
     const theme = makeElement();
     const menubtn = makeElement();
+    const navLink = makeElement();
+    nav.querySelectorAll = (selector) => (selector === 'a' ? [navLink] : []);
+    const documentListeners = {};
     const documentStub = {
         body,
         querySelector: (selector) => ({ nav, '.theme': theme, '.menubtn': menubtn })[selector] || null,
         querySelectorAll: () => [],
-        addEventListener() {},
+        addEventListener(type, fn) {
+            (documentListeners[type] = documentListeners[type] || []).push(fn);
+        },
     };
     const localStorage = storage === 'denied'
         ? {
@@ -80,7 +87,7 @@ function loadPage(storage, options = {}) {
     } catch (error) {
         loadError = error;
     }
-    return { body, nav, theme, menubtn, loadError };
+    return { body, nav, theme, menubtn, navLink, documentListeners, loadError };
 }
 
 function memoryStorage(initial = {}) {
@@ -143,4 +150,31 @@ test('a saved light theme wins over the system dark preference', () => {
     assert.strictEqual(page.loadError, null);
     assert.ok(!page.body.classList.contains('dark'));
     assert.strictEqual(page.theme.textContent, '☾');
+});
+
+test('the theme button reports its pressed state', () => {
+    const page = loadPage(memoryStorage({ 'agents-theme': 'dark' }));
+    assert.strictEqual(page.theme.attrs['aria-pressed'], 'true');
+    click(page.theme);
+    assert.strictEqual(page.theme.attrs['aria-pressed'], 'false');
+});
+
+test('Escape closes the open menu and returns focus to the menu button', () => {
+    const page = loadPage(memoryStorage());
+    click(page.menubtn);
+    assert.ok(page.nav.classList.contains('open'));
+    assert.strictEqual(page.menubtn.attrs['aria-expanded'], 'true');
+    for (const fn of page.documentListeners.keydown || []) fn({ key: 'Escape' });
+    assert.ok(!page.nav.classList.contains('open'));
+    assert.strictEqual(page.menubtn.attrs['aria-expanded'], 'false');
+    assert.ok(page.menubtn.focused);
+});
+
+test('choosing a nav link closes the mobile menu', () => {
+    const page = loadPage(memoryStorage());
+    click(page.menubtn);
+    assert.ok(page.nav.classList.contains('open'));
+    click(page.navLink);
+    assert.ok(!page.nav.classList.contains('open'));
+    assert.strictEqual(page.menubtn.attrs['aria-expanded'], 'false');
 });
