@@ -35,6 +35,7 @@ function makeElement() {
         textContent: '',
         listeners: {},
         attrs: {},
+        dataset: {},
         focused: false,
         addEventListener(type, fn) {
             (this.listeners[type] = this.listeners[type] || []).push(fn);
@@ -60,10 +61,20 @@ function loadPage(storage, options = {}) {
     const navLink = makeElement();
     nav.querySelectorAll = (selector) => (selector === 'a' ? [navLink] : []);
     const documentListeners = {};
+    const codeText = makeElement(); codeText.innerText = 'npm test';
+    const copyBtn = makeElement(); copyBtn.textContent = 'Copy';
+    const codeBlock = makeElement();
+    codeBlock.querySelector = (sel) => ({ '.copy': copyBtn, code: codeText })[sel] || null;
+    const promptText = makeElement(); promptText.innerText = 'Fix the failing test';
+    const promptBtn = makeElement(); promptBtn.textContent = 'Copy prompt';
+    const promptBlock = makeElement();
+    promptBlock.querySelector = (sel) => ({ '.copy-prompt': promptBtn, p: promptText })[sel] || null;
+    const timers = [];
+    const copied = [];
     const documentStub = {
         body,
         querySelector: (selector) => ({ nav, '.theme': theme, '.menubtn': menubtn })[selector] || null,
-        querySelectorAll: () => [],
+        querySelectorAll: (sel) => ({ '.code': [codeBlock], '.prompt': [promptBlock] })[sel] || [],
         addEventListener(type, fn) {
             (documentListeners[type] = documentListeners[type] || []).push(fn);
         },
@@ -78,7 +89,12 @@ function loadPage(storage, options = {}) {
         document: documentStub,
         localStorage,
         matchMedia: (query) => ({ matches: Boolean(options.systemDark), media: query }),
-        navigator: { clipboard: { writeText: async () => {} } },
+        navigator: { clipboard: { writeText: async (text) => {
+            if (options.clipboardFails) throw new Error('denied');
+            copied.push(text);
+        } } },
+        setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
+        clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
     };
     vm.createContext(sandbox);
     let loadError = null;
@@ -87,7 +103,7 @@ function loadPage(storage, options = {}) {
     } catch (error) {
         loadError = error;
     }
-    return { body, nav, theme, menubtn, navLink, documentListeners, loadError };
+    return { body, nav, theme, menubtn, navLink, documentListeners, copyBtn, promptBtn, timers, copied, loadError };
 }
 
 function memoryStorage(initial = {}) {
@@ -177,4 +193,36 @@ test('choosing a nav link closes the mobile menu', () => {
     click(page.navLink);
     assert.ok(!page.nav.classList.contains('open'));
     assert.strictEqual(page.menubtn.attrs['aria-expanded'], 'false');
+});
+
+test('copy buttons copy the code and prompt text, then restore their label', async () => {
+    const page = loadPage(memoryStorage());
+    click(page.copyBtn);
+    click(page.promptBtn);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepStrictEqual(page.copied, ['npm test', 'Fix the failing test']);
+    assert.strictEqual(page.copyBtn.textContent, 'Copied!');
+    for (const t of page.timers) if (t.fn) t.fn();
+    assert.strictEqual(page.copyBtn.textContent, 'Copy');
+    assert.strictEqual(page.promptBtn.textContent, 'Copy prompt');
+});
+
+test('rapid repeat copy clicks still restore the original label', async () => {
+    const page = loadPage(memoryStorage());
+    click(page.copyBtn);
+    await new Promise((resolve) => setImmediate(resolve));
+    click(page.copyBtn);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(page.copyBtn.textContent, 'Copied!');
+    for (const t of page.timers) if (t.fn) t.fn();
+    assert.strictEqual(page.copyBtn.textContent, 'Copy');
+});
+
+test('a denied clipboard reports copy unavailable and restores the label', async () => {
+    const page = loadPage(memoryStorage(), { clipboardFails: true });
+    click(page.copyBtn);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(page.copyBtn.textContent, 'Copy unavailable');
+    for (const t of page.timers) if (t.fn) t.fn();
+    assert.strictEqual(page.copyBtn.textContent, 'Copy');
 });
