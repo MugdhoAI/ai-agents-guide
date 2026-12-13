@@ -50,7 +50,7 @@ function click(element) {
 
 // storage: object with getItem/setItem, or the string 'denied' to make
 // both throw, like a browser refusing storage access.
-function loadPage(storage) {
+function loadPage(storage, options = {}) {
     const body = makeElement();
     const nav = makeElement();
     const theme = makeElement();
@@ -70,6 +70,7 @@ function loadPage(storage) {
     const sandbox = {
         document: documentStub,
         localStorage,
+        matchMedia: (query) => ({ matches: Boolean(options.systemDark), media: query }),
         navigator: { clipboard: { writeText: async () => {} } },
     };
     vm.createContext(sandbox);
@@ -128,4 +129,18 @@ test('when saving throws, the theme still toggles and the icon updates', () => {
     click(page.theme);
     assert.ok(page.body.classList.contains('dark'));
     assert.strictEqual(page.theme.textContent, '☀');
+});
+
+test('with no saved theme the system dark preference is followed', () => {
+    const page = loadPage(memoryStorage(), { systemDark: true });
+    assert.strictEqual(page.loadError, null);
+    assert.ok(page.body.classList.contains('dark'));
+    assert.strictEqual(page.theme.textContent, '☀');
+});
+
+test('a saved light theme wins over the system dark preference', () => {
+    const page = loadPage(memoryStorage({ 'agents-theme': 'light' }), { systemDark: true });
+    assert.strictEqual(page.loadError, null);
+    assert.ok(!page.body.classList.contains('dark'));
+    assert.strictEqual(page.theme.textContent, '☾');
 });
