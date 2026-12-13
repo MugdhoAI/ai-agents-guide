@@ -162,6 +162,22 @@ The goal is to understand the engineering behind agent systems rather than becom
 
 Examples should make it possible to see what the model is doing, why a tool is being called, how state changes, and how the system handles failure.
 
+## Run it locally
+
+The guide is a static site with no build step. Serve the folder and open it in a browser:
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. The page script has a test suite (Node.js 18 or newer):
+
+```bash
+node test/script.test.js
+```
+
+The theme toggle remembers your choice. With no saved choice, the site follows your system dark or light preference.
+
 ## Status
 
 This repository is an evolving guide. New material will be added as the tools and practices covered here change.
