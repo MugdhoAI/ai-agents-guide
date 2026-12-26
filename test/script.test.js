@@ -85,10 +85,16 @@ function loadPage(storage, options = {}) {
             setItem() { throw new Error('storage access denied'); },
         }
         : storage;
+    const mediaListeners = [];
+    const mediaQuery = {
+        matches: Boolean(options.systemDark),
+        media: '(prefers-color-scheme: dark)',
+        addEventListener: (type, fn) => { if (type === 'change') mediaListeners.push(fn); },
+    };
     const sandbox = {
         document: documentStub,
         localStorage,
-        matchMedia: (query) => ({ matches: Boolean(options.systemDark), media: query }),
+        matchMedia: (query) => mediaQuery,
         navigator: { clipboard: { writeText: async (text) => {
             if (options.clipboardFails) throw new Error('denied');
             copied.push(text);
@@ -103,7 +109,11 @@ function loadPage(storage, options = {}) {
     } catch (error) {
         loadError = error;
     }
-    return { body, nav, theme, menubtn, navLink, documentListeners, copyBtn, promptBtn, timers, copied, loadError };
+    const setSystemDark = (dark) => {
+        mediaQuery.matches = dark;
+        for (const fn of mediaListeners) fn({ matches: dark });
+    };
+    return { body, nav, theme, menubtn, navLink, documentListeners, copyBtn, promptBtn, timers, copied, loadError, setSystemDark };
 }
 
 function memoryStorage(initial = {}) {
@@ -225,4 +235,26 @@ test('a denied clipboard reports copy unavailable and restores the label', async
     assert.strictEqual(page.copyBtn.textContent, 'Copy unavailable');
     for (const t of page.timers) if (t.fn) t.fn();
     assert.strictEqual(page.copyBtn.textContent, 'Copy');
+});
+
+test('with no saved theme, system theme changes apply live', () => {
+    const page = loadPage(memoryStorage());
+    assert.ok(!page.body.classList.contains('dark'));
+    page.setSystemDark(true);
+    assert.ok(page.body.classList.contains('dark'));
+    assert.strictEqual(page.theme.attrs['aria-pressed'], 'true');
+    page.setSystemDark(false);
+    assert.ok(!page.body.classList.contains('dark'));
+});
+
+test('a saved or manually chosen theme ignores system changes', () => {
+    const saved = loadPage(memoryStorage({ 'agents-theme': 'light' }));
+    saved.setSystemDark(true);
+    assert.ok(!saved.body.classList.contains('dark'));
+
+    const manual = loadPage(memoryStorage());
+    click(manual.theme);
+    assert.ok(manual.body.classList.contains('dark'));
+    manual.setSystemDark(false);
+    assert.ok(manual.body.classList.contains('dark'), 'manual choice should win');
 });
