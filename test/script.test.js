@@ -26,6 +26,7 @@ function makeClassList() {
             if (on) classes.add(name); else classes.delete(name);
             return on;
         },
+        remove: (name) => classes.delete(name),
     };
 }
 
@@ -46,6 +47,8 @@ function makeElement() {
             (this.listeners[type] = this.listeners[type] || []).push(fn);
         },
         setAttribute(name, value) { this.attrs[name] = value; },
+        getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; },
+        removeAttribute(name) { delete this.attrs[name]; },
         focus() { this.focused = true; },
         querySelector: () => null,
         querySelectorAll: () => [],
@@ -76,12 +79,27 @@ function loadPage(storage, options = {}) {
     const promptBtn = makeElement(); promptBtn.textContent = 'Copy prompt';
     const promptBlock = makeElement();
     promptBlock.querySelector = (sel) => ({ '.copy-prompt': promptBtn, p: promptText })[sel] || null;
+    const tocLinks = [];
+    const sections = {};
+    if (options.toc) {
+        for (const id of ['s0', 's1']) {
+            const link = makeElement();
+            link.attrs.href = '#' + id;
+            tocLinks.push(link);
+            const section = makeElement();
+            section.id = id;
+            sections[id] = section;
+        }
+    }
+    let observerCallback = null;
+    const observed = [];
     const timers = [];
     const copied = [];
     const documentStub = {
         body,
         querySelector: (selector) => ({ nav, '.theme': theme, '.menubtn': menubtn })[selector] || null,
-        querySelectorAll: (sel) => ({ '.code': [codeBlock], '.prompt': [promptBlock] })[sel] || [],
+        querySelectorAll: (sel) => ({ '.code': [codeBlock], '.prompt': [promptBlock], '.toc a': tocLinks })[sel] || [],
+        getElementById: (id) => sections[id] || null,
         createElement: () => makeElement(),
         execCommand: (command) => {
             if (command === 'copy' && options.fallbackCopyWorks) {
@@ -121,6 +139,10 @@ function loadPage(storage, options = {}) {
             if (options.clipboardFails) throw new Error('denied');
             copied.push(text);
         } } },
+        IntersectionObserver: class {
+            constructor(callback) { observerCallback = callback; }
+            observe(el) { observed.push(el); }
+        },
         setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
         clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
     };
@@ -139,7 +161,8 @@ function loadPage(storage, options = {}) {
         wideQuery.matches = wide;
         for (const fn of wideListeners) fn({ matches: wide });
     };
-    return { body, nav, theme, menubtn, navLink, documentListeners, copyBtn, promptBtn, timers, copied, loadError, setSystemDark, setWide };
+    const intersect = (id) => observerCallback([{ isIntersecting: true, target: sections[id] }]);
+    return { body, nav, theme, menubtn, navLink, documentListeners, copyBtn, promptBtn, timers, copied, loadError, setSystemDark, setWide, tocLinks, observed, intersect };
 }
 
 function memoryStorage(initial = {}) {
@@ -321,4 +344,17 @@ test('widening past the mobile breakpoint closes the menu', () => {
     assert.ok(page.nav.classList.contains('open'));
     page.setWide(true);
     assert.ok(!page.nav.classList.contains('open'));
+});
+
+test('the table of contents highlights the section being read', () => {
+    const page = loadPage(memoryStorage(), { toc: true });
+    assert.strictEqual(page.observed.length, 2);
+    page.intersect('s1');
+    assert.ok(page.tocLinks[1].classList.contains('active'));
+    assert.strictEqual(page.tocLinks[1].attrs['aria-current'], 'location');
+    assert.ok(!page.tocLinks[0].classList.contains('active'));
+    page.intersect('s0');
+    assert.ok(page.tocLinks[0].classList.contains('active'));
+    assert.ok(!page.tocLinks[1].classList.contains('active'));
+    assert.strictEqual(page.tocLinks[1].attrs['aria-current'], undefined);
 });
