@@ -387,3 +387,19 @@ test('every page has a favicon, theme colour, and share metadata', () => {
     assert.strictEqual(titles.size, pages.length, 'page titles are unique');
     assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'favicon.svg')));
 });
+
+test('pages carry basic accessibility semantics', () => {
+    const pages = ['index.html', 'codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html', '404.html'];
+    for (const file of pages) {
+        const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+        assert.ok(!/<button(?![^>]*type=)/.test(html), `${file} buttons declare their type`);
+        assert.ok(html.includes('id="main" tabindex="-1"'), `${file} skip link target can take focus`);
+        assert.ok(html.includes('aria-label="Primary"'), `${file} primary nav is labelled`);
+        if (html.includes('class="toc"')) {
+            assert.ok(html.includes('aria-label="On this page"'), `${file} toc is labelled`);
+        }
+        for (const pre of html.match(/<pre[^>]*>/g) || []) {
+            assert.ok(pre.includes('tabindex="0"'), `${file} code blocks are keyboard scrollable`);
+        }
+    }
+});
