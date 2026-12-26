@@ -37,6 +37,11 @@ function makeElement() {
         attrs: {},
         dataset: {},
         focused: false,
+        children: [],
+        style: {},
+        appendChild(child) { this.children.push(child); },
+        remove() { this.removed = true; },
+        select() { this.selected = true; },
         addEventListener(type, fn) {
             (this.listeners[type] = this.listeners[type] || []).push(fn);
         },
@@ -75,6 +80,15 @@ function loadPage(storage, options = {}) {
         body,
         querySelector: (selector) => ({ nav, '.theme': theme, '.menubtn': menubtn })[selector] || null,
         querySelectorAll: (sel) => ({ '.code': [codeBlock], '.prompt': [promptBlock] })[sel] || [],
+        createElement: () => makeElement(),
+        execCommand: (command) => {
+            if (command === 'copy' && options.fallbackCopyWorks) {
+                const area = body.children[body.children.length - 1];
+                copied.push(area.value);
+                return true;
+            }
+            return false;
+        },
         addEventListener(type, fn) {
             (documentListeners[type] = documentListeners[type] || []).push(fn);
         },
@@ -95,7 +109,7 @@ function loadPage(storage, options = {}) {
         document: documentStub,
         localStorage,
         matchMedia: (query) => mediaQuery,
-        navigator: { clipboard: { writeText: async (text) => {
+        navigator: options.noClipboard ? {} : { clipboard: { writeText: async (text) => {
             if (options.clipboardFails) throw new Error('denied');
             copied.push(text);
         } } },
@@ -257,4 +271,23 @@ test('a saved or manually chosen theme ignores system changes', () => {
     assert.ok(manual.body.classList.contains('dark'));
     manual.setSystemDark(false);
     assert.ok(manual.body.classList.contains('dark'), 'manual choice should win');
+});
+
+test('when the clipboard API is denied, the fallback copy still works', async () => {
+    const page = loadPage(memoryStorage(), { clipboardFails: true, fallbackCopyWorks: true });
+    click(page.copyBtn);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepStrictEqual(page.copied, ['npm test']);
+    assert.strictEqual(page.copyBtn.textContent, 'Copied!');
+    const live = page.body.children.find((el) => el.attrs['aria-live'] === 'polite');
+    assert.ok(live, 'a polite live region should announce the result');
+    assert.strictEqual(live.textContent, 'Copied to clipboard');
+});
+
+test('without a clipboard API at all, the fallback copy is used', async () => {
+    const page = loadPage(memoryStorage(), { noClipboard: true, fallbackCopyWorks: true });
+    click(page.promptBtn);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepStrictEqual(page.copied, ['Fix the failing test']);
+    assert.strictEqual(page.promptBtn.textContent, 'Copied!');
 });
