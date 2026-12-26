@@ -358,3 +358,14 @@ test('the table of contents highlights the section being read', () => {
     assert.ok(!page.tocLinks[1].classList.contains('active'));
     assert.strictEqual(page.tocLinks[1].attrs['aria-current'], undefined);
 });
+
+test('each guide links to the previous and next guide', () => {
+    const order = ['freebuff.html', 'codex.html', 'claude-code.html', 'hermes.html'];
+    order.forEach((file, i) => {
+        const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+        const prev = i > 0 ? order[i - 1] : 'index.html';
+        const next = i < order.length - 1 ? order[i + 1] : 'index.html';
+        assert.ok(html.includes(`rel="prev" href="${prev}"`), `${file} prev link`);
+        assert.ok(html.includes(`rel="next" href="${next}"`), `${file} next link`);
+    });
+});
