@@ -176,7 +176,7 @@ Then open http://localhost:8000. The page script has a test suite (Node.js 18 or
 node test/script.test.js
 ```
 
-The theme toggle remembers your choice. With no saved choice, the site follows your system dark or light preference.
+The theme toggle remembers your choice. With no saved choice, the site follows your system dark or light preference, including live changes. Guide pages highlight the current section in the table of contents, link to the previous and next guide, and print cleanly.
 
 ## Status
 
