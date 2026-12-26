@@ -369,3 +369,21 @@ test('each guide links to the previous and next guide', () => {
         assert.ok(html.includes(`rel="next" href="${next}"`), `${file} next link`);
     });
 });
+
+test('every page has a favicon, theme colour, and share metadata', () => {
+    const pages = ['index.html', 'codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html', '404.html'];
+    const titles = new Set();
+    for (const file of pages) {
+        const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
+        assert.ok(html.includes('rel="icon" href="assets/favicon.svg"'), `${file} favicon`);
+        assert.ok(html.includes('name="theme-color"'), `${file} theme colour`);
+        titles.add(html.match(/<title>(.*?)<\/title>/)[1]);
+        if (file !== '404.html') {
+            const canonical = html.match(/rel="canonical" href="([^"]+)"/)[1];
+            assert.ok(html.includes(`property="og:url" content="${canonical}"`), `${file} og url matches canonical`);
+            assert.ok(html.includes('name="twitter:card" content="summary_large_image"'), `${file} twitter card`);
+        }
+    }
+    assert.strictEqual(titles.size, pages.length, 'page titles are unique');
+    assert.ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'favicon.svg')));
+});
