@@ -52,8 +52,8 @@ function makeElement() {
     };
 }
 
-function click(element) {
-    for (const fn of element.listeners.click || []) fn({});
+function click(element, event = {}) {
+    for (const fn of element.listeners.click || []) fn({ target: element, ...event });
 }
 
 // storage: object with getItem/setItem, or the string 'denied' to make
@@ -65,6 +65,8 @@ function loadPage(storage, options = {}) {
     const menubtn = makeElement();
     const navLink = makeElement();
     nav.querySelectorAll = (selector) => (selector === 'a' ? [navLink] : []);
+    nav.contains = (el) => el === nav || el === navLink;
+    menubtn.contains = (el) => el === menubtn;
     const documentListeners = {};
     const codeText = makeElement(); codeText.innerText = 'npm test';
     const copyBtn = makeElement(); copyBtn.textContent = 'Copy';
@@ -100,15 +102,21 @@ function loadPage(storage, options = {}) {
         }
         : storage;
     const mediaListeners = [];
+    const wideListeners = [];
     const mediaQuery = {
         matches: Boolean(options.systemDark),
         media: '(prefers-color-scheme: dark)',
         addEventListener: (type, fn) => { if (type === 'change') mediaListeners.push(fn); },
     };
+    const wideQuery = {
+        matches: false,
+        media: '(min-width: 651px)',
+        addEventListener: (type, fn) => { if (type === 'change') wideListeners.push(fn); },
+    };
     const sandbox = {
         document: documentStub,
         localStorage,
-        matchMedia: (query) => mediaQuery,
+        matchMedia: (query) => (query.includes('min-width') ? wideQuery : mediaQuery),
         navigator: options.noClipboard ? {} : { clipboard: { writeText: async (text) => {
             if (options.clipboardFails) throw new Error('denied');
             copied.push(text);
@@ -127,7 +135,11 @@ function loadPage(storage, options = {}) {
         mediaQuery.matches = dark;
         for (const fn of mediaListeners) fn({ matches: dark });
     };
-    return { body, nav, theme, menubtn, navLink, documentListeners, copyBtn, promptBtn, timers, copied, loadError, setSystemDark };
+    const setWide = (wide) => {
+        wideQuery.matches = wide;
+        for (const fn of wideListeners) fn({ matches: wide });
+    };
+    return { body, nav, theme, menubtn, navLink, documentListeners, copyBtn, promptBtn, timers, copied, loadError, setSystemDark, setWide };
 }
 
 function memoryStorage(initial = {}) {
@@ -290,4 +302,23 @@ test('without a clipboard API at all, the fallback copy is used', async () => {
     await new Promise((resolve) => setImmediate(resolve));
     assert.deepStrictEqual(page.copied, ['Fix the failing test']);
     assert.strictEqual(page.promptBtn.textContent, 'Copied!');
+});
+
+test('clicking outside the open menu closes it, clicking inside does not', () => {
+    const page = loadPage(memoryStorage());
+    click(page.menubtn);
+    const outside = makeElement();
+    for (const fn of page.documentListeners.click || []) fn({ target: page.nav });
+    assert.ok(page.nav.classList.contains('open'), 'inside click keeps it open');
+    for (const fn of page.documentListeners.click || []) fn({ target: outside });
+    assert.ok(!page.nav.classList.contains('open'), 'outside click closes it');
+    assert.strictEqual(page.menubtn.attrs['aria-expanded'], 'false');
+});
+
+test('widening past the mobile breakpoint closes the menu', () => {
+    const page = loadPage(memoryStorage());
+    click(page.menubtn);
+    assert.ok(page.nav.classList.contains('open'));
+    page.setWide(true);
+    assert.ok(!page.nav.classList.contains('open'));
 });
