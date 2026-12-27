@@ -72,3 +72,7 @@ All tests must pass. If your change touches `script.js`, add or update tests in 
 ## Code of conduct
 
 Everyone taking part in this project is expected to follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+## Winter of Code Social (WOCS) 2026
+
+This project welcomes Winter of Code Social contributors. Register at https://woc.codesocial.tech with the GitHub account you will open pull requests from, then claim an issue labelled `wocs` plus exactly one of `level 1`, `level 2`, or `level 3` using the `/assign` process above. Wait for assignment before starting, work on one issue at a time, and link it in your pull request with `Closes #<number>`. The maintainer reviews every pull request by hand and applies the exact lowercase `wocs` label and one level label before merging, so points are recorded correctly. Tick the WOCS box in the pull request template if you are contributing through the program.
