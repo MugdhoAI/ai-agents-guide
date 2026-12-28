@@ -146,6 +146,15 @@ function loadPage(storage, options = {}) {
         setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; },
         clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].fn = null; },
     };
+    if (options.serviceWorker) {
+        sandbox.navigator.serviceWorker = options.serviceWorker;
+    }
+    if (options.protocol) {
+        sandbox.location = { protocol: options.protocol };
+    }
+    if (options.console) {
+        sandbox.console = options.console;
+    }
     vm.createContext(sandbox);
     let loadError = null;
     try {
@@ -402,4 +411,344 @@ test('pages carry basic accessibility semantics', () => {
             assert.ok(pre.includes('tabindex="0"'), `${file} code blocks are keyboard scrollable`);
         }
     }
+});
+
+test('registers the service worker on HTTPS', () => {
+    const calls = [];
+    const page = loadPage(memoryStorage(), {
+        protocol: 'https:',
+        serviceWorker: {
+            register(url) {
+                calls.push(url);
+                return Promise.resolve();
+            }
+        }
+    });
+
+    assert.strictEqual(page.loadError, null);
+    assert.deepStrictEqual(calls, ['./service-worker.js']);
+});
+
+test('does not register a service worker for local files', () => {
+    const calls = [];
+    const page = loadPage(memoryStorage(), {
+        protocol: 'file:',
+        serviceWorker: {
+            register(url) {
+                calls.push(url);
+                return Promise.resolve();
+            }
+        }
+    });
+
+    assert.strictEqual(page.loadError, null);
+    assert.deepStrictEqual(calls, []);
+    click(page.theme);
+    assert.ok(page.body.classList.contains('dark'));
+});
+
+test('unsupported browsers retain existing functionality', () => {
+    const page = loadPage(memoryStorage(), {
+        protocol: 'https:'
+    });
+
+    assert.strictEqual(page.loadError, null);
+    click(page.menubtn);
+    assert.ok(page.nav.classList.contains('open'));
+});
+
+test('service worker registration failure is handled safely', async () => {
+    const warnings = [];
+    const page = loadPage(memoryStorage(), {
+        protocol: 'https:',
+        serviceWorker: {
+            register() {
+                return Promise.reject(new Error('Registration denied'));
+            }
+        },
+        console: {
+            warn(...args) {
+                warnings.push(args);
+            }
+        }
+    });
+
+    await Promise.resolve();
+
+    assert.strictEqual(page.loadError, null);
+    assert.strictEqual(warnings.length, 1);
+    click(page.theme);
+    assert.ok(page.body.classList.contains('dark'));
+});
+
+const workerSource = fs.readFileSync(
+    path.join(__dirname, '..', 'service-worker.js'),
+    'utf8'
+);
+
+function loadWorker() {
+    const handlers = {};
+    const deleted = [];
+    const cached = [];
+    const opened = [];
+    let claimed = false;
+
+    const sandbox = {
+        URL,
+        Request,
+        self: {
+            registration: {
+                scope: 'https://example.com/ai-agents-guide/'
+            },
+            addEventListener(type, handler) {
+                handlers[type] = handler;
+            },
+            clients: {
+                async claim() {
+                    claimed = true;
+                }
+            }
+        },
+        caches: {
+            async open(name) {
+                opened.push(name);
+                return {
+                    async addAll(assets) {
+                        cached.push(...assets);
+                    }
+                };
+            },
+            async keys() {
+                return [
+                    'ai-agents-guide-v0',
+                    'ai-agents-guide-v1',
+                    'ai-agents-guide-v2',
+                    'unrelated-app-v1'
+                ];
+            },
+            async delete(name) {
+                deleted.push(name);
+                return true;
+            }
+        }
+    };
+
+    vm.runInNewContext(workerSource, sandbox);
+
+    return {
+        handlers,
+        deleted,
+        cached,
+        opened,
+        isClaimed: () => claimed
+    };
+}
+
+test('service worker precaches all essential resources', async () => {
+    const worker = loadWorker();
+    let pending;
+
+    worker.handlers.install({
+        waitUntil(promise) {
+            pending = promise;
+        }
+    });
+
+    await pending;
+
+    assert.deepStrictEqual(worker.opened, [
+        'ai-agents-guide-v2'
+    ]);
+
+    const expected = [
+        './',
+        './index.html',
+        './codex.html',
+        './claude-code.html',
+        './hermes.html',
+        './freebuff.html',
+        './404.html',
+        './style.css',
+        './script.js',
+        './manifest.webmanifest',
+        './assets/favicon.svg',
+        './assets/ai-agents-guide-hero.svg'
+    ];
+
+    for (const asset of expected) {
+        assert.ok(worker.cached.some(request =>
+            request.url === new URL(
+                asset, 'https://example.com/ai-agents-guide/'
+            ).href && request.cache === 'reload'
+        ), asset);
+    }
+});
+
+test('activation deletes only outdated guide caches', async () => {
+    const worker = loadWorker();
+    let pending;
+
+    worker.handlers.activate({
+        waitUntil(promise) {
+            pending = promise;
+        }
+    });
+
+    await pending;
+
+    assert.deepStrictEqual(worker.deleted, [
+        'ai-agents-guide-v0',
+        'ai-agents-guide-v1'
+    ]);
+
+    assert.ok(worker.isClaimed());
+});
+
+function loadFetchWorker({ offline = false } = {}) {
+    const handlers = {};
+    const writes = [];
+    const cachedResponse = { body: 'Cached guide' };
+    const freshResponse = {
+        ok: true,
+        body: 'Updated guide',
+        clone() {
+            return { ...this };
+        }
+    };
+
+    const sandbox = {
+        URL,
+        Request,
+        self: {
+            registration: {
+                scope: 'https://example.com/ai-agents-guide/'
+            },
+            addEventListener(type, handler) {
+                handlers[type] = handler;
+            }
+        },
+        caches: {
+            async open() {
+                return {
+                    async match(request) {
+                        assert.ok(!new URL(request).search);
+                        return cachedResponse;
+                    },
+                    async put(request, response) {
+                        writes.push({ request, response });
+                    }
+                };
+            }
+        },
+        async fetch() {
+            if (offline) throw new Error('Network unavailable');
+            return freshResponse;
+        }
+    };
+
+    vm.runInNewContext(workerSource, sandbox);
+
+    return { handlers, writes, cachedResponse, freshResponse };
+}
+
+test('online requests return fresh content and update the cache', async () => {
+    const worker = loadFetchWorker();
+    let pending;
+
+    worker.handlers.fetch({
+        request: {
+            method: 'GET',
+            url: 'https://example.com/ai-agents-guide/index.html'
+        },
+        respondWith(promise) {
+            pending = promise;
+        }
+    });
+
+    assert.strictEqual(await pending, worker.freshResponse);
+    assert.strictEqual(worker.writes.length, 1);
+    assert.strictEqual(worker.writes[0].response.body, 'Updated guide');
+});
+
+test('offline requests return cached guide content', async () => {
+    const worker = loadFetchWorker({ offline: true });
+    let pending;
+
+    worker.handlers.fetch({
+        request: {
+            method: 'GET',
+            url: 'https://example.com/ai-agents-guide/codex.html'
+        },
+        respondWith(promise) {
+            pending = promise;
+        }
+    });
+
+    assert.strictEqual(await pending, worker.cachedResponse);
+    assert.strictEqual(worker.writes.length, 0);
+});
+
+test('service worker ignores third-party and non-GET requests', () => {
+    const worker = loadFetchWorker();
+
+    const requests = [
+        {
+            method: 'GET',
+            url: 'https://www.googletagmanager.com/gtag/js'
+        },
+        {
+            method: 'POST',
+            url: 'https://example.com/ai-agents-guide/index.html'
+        }
+    ];
+
+    for (const request of requests) {
+        worker.handlers.fetch({
+            request,
+            respondWith() {
+                assert.fail('Request should not be intercepted');
+            }
+        });
+    }
+});
+test('offline requests with query parameters return cached content', async () => {
+    const worker = loadFetchWorker({ offline: true });
+    let pending;
+
+    worker.handlers.fetch({
+        request: {
+            method: 'GET',
+            url: 'https://example.com/ai-agents-guide/index.html?utm_source=chatgpt.com'
+        },
+        respondWith(promise) {
+            pending = promise;
+        }
+    });
+
+    assert.ok(pending);
+    assert.strictEqual(await pending, worker.cachedResponse);
+    assert.strictEqual(worker.writes.length, 0);
+});
+
+test('online requests with query parameters use normalized cache keys', async () => {
+    const worker = loadFetchWorker();
+    let pending;
+
+    worker.handlers.fetch({
+        request: {
+            method: 'GET',
+            url: 'https://example.com/ai-agents-guide/index.html?utm_source=chatgpt.com'
+        },
+        respondWith(promise) {
+            pending = promise;
+        }
+    });
+
+    assert.ok(pending);
+    assert.strictEqual(await pending, worker.freshResponse);
+    assert.strictEqual(worker.writes.length, 1);
+    assert.strictEqual(
+        worker.writes[0].request,
+        'https://example.com/ai-agents-guide/index.html'
+    );
 });

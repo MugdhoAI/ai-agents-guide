@@ -1,0 +1,19 @@
+{
+    "name": "AI Agents Guide",
+    "short_name": "AI Agents",
+    "description": "A practical field guide to AI coding agents.",
+    "id": "./",
+    "start_url": "./",
+    "scope": "./",
+    "display": "standalone",
+    "background_color": "#faf9f6",
+    "theme_color": "#faf9f6",
+    "icons": [
+        {
+            "src": "assets/favicon.svg",
+            "sizes": "any",
+            "type": "image/svg+xml",
+            "purpose": "any"
+        }
+    ]
+}
