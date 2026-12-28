@@ -1,0 +1,357 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="description" content="Learn how AI agents work through the agent loop, tools, memory, context, planning, execution, and reliable failure handling.">
+
+    <title>Core Concepts · AI Agents Guide</title>
+
+    <link rel="canonical" href="https://mugdhoai.github.io/ai-agents-guide/concepts.html">
+
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf9f6">
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171b18">
+
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="AI Agents Guide">
+    <meta property="og:title" content="Core Concepts · AI Agents Guide">
+    <meta property="og:description" content="Learn how AI agents work through the agent loop, tools, memory, context, planning, execution, and reliable failure handling.">
+    <meta property="og:url" content="https://mugdhoai.github.io/ai-agents-guide/concepts.html">
+    <meta property="og:image" content="https://mugdhoai.github.io/ai-agents-guide/assets/ai-agents-guide-hero.svg">
+
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Core Concepts · AI Agents Guide">
+    <meta name="twitter:description" content="Learn how AI agents work through the agent loop, tools, memory, context, planning, execution, and reliable failure handling.">
+    <meta name="twitter:image" content="https://mugdhoai.github.io/ai-agents-guide/assets/ai-agents-guide-hero.svg">
+
+    <link rel="stylesheet" href="style.css">
+
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-9L4HPNNRHD"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag() {
+            dataLayer.push(arguments);
+        }
+        gtag('js', new Date());
+        gtag('config', 'G-9L4HPNNRHD');
+    </script>
+
+    <script defer src="script.js"></script>
+    <link rel="manifest" href="manifest.webmanifest">
+</head>
+
+<body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header>
+        <a class="brand" href="index.html">
+            <i aria-hidden="true">A</i> AI Agents Guide
+        </a>
+
+        <button type="button" class="menubtn"
+            aria-label="Toggle navigation"
+            aria-controls="primary-nav"
+            aria-expanded="false">☰</button>
+
+        <nav id="primary-nav" aria-label="Primary">
+            <a href="index.html">Home</a>
+            <a href="concepts.html" aria-current="page">Concepts</a>
+            <a href="codex.html">Codex</a>
+            <a href="claude-code.html">Claude Code</a>
+            <a href="hermes.html">Hermes</a>
+            <a href="freebuff.html">Freebuff</a>
+
+            <button type="button" class="theme"
+                aria-label="Toggle dark mode"
+                aria-pressed="false">☾</button>
+        </nav>
+    </header>
+
+    <main class="layout" id="main" tabindex="-1">
+
+        <aside class="toc" aria-label="On this page">
+            <b>ON THIS PAGE</b>
+            <a href="#s0">The agent loop</a>
+            <a href="#s1">Tools</a>
+            <a href="#s2">Memory and context</a>
+            <a href="#s3">Planning and execution</a>
+            <a href="#s4">Failure modes</a>
+            <a href="#s5">Worked example</a>
+        </aside>
+
+        <article>
+            <a class="back" href="index.html">← All guides</a>
+
+            <div class="eyebrow">FUNDAMENTALS · PRACTICAL GUIDE</div>
+
+            <h1>Core Concepts</h1>
+
+            <p class="lead">
+                Understanding how an AI agent works makes it easier to give
+                useful instructions, review its actions, and recognize when
+                it needs help. These concepts apply across the coding agents
+                covered in this guide.
+            </p>
+
+            <div class="callout">
+                <b>Before you start</b><br>
+                An agent can assist with development, but its suggestions
+                and actions still need human judgment and verification.
+            </div>
+
+            <section id="s0">
+                <h2>1. The agent loop</h2>
+
+                <p>
+                    A coding agent does more than produce a single answer.
+                    It can work toward a goal through a sequence of actions,
+                    using the result of each action to decide what to do next.
+                </p>
+
+                <ol>
+                    <li>
+                        <b>Understand:</b> Read the request, constraints,
+                        and available project information.
+                    </li>
+                    <li>
+                        <b>Decide:</b> Select a useful next action based
+                        on the information available.
+                    </li>
+                    <li>
+                        <b>Act:</b> Use an available tool or produce
+                        a response.
+                    </li>
+                    <li>
+                        <b>Observe:</b> Inspect the result, including
+                        errors and unexpected behavior.
+                    </li>
+                    <li>
+                        <b>Continue or stop:</b> Repeat when more work
+                        is needed, finish when the goal is verified,
+                        or ask for help when progress is blocked.
+                    </li>
+                </ol>
+
+                <div class="callout">
+                    <b>Remember:</b> Completing an action is not the same
+                    as completing the task. The result must be checked
+                    against the original goal.
+                </div>
+            </section>
+
+            <section id="s1">
+                <h2>2. Tools</h2>
+
+                <p>
+                    Tools connect an agent to its working environment.
+                    They allow it to gather information and perform actions
+                    beyond generating text.
+                </p>
+
+                <ul>
+                    <li><b>File tools:</b> Read, search, and edit project files.</li>
+                    <li><b>Terminal tools:</b> Run development commands and tests.</li>
+                    <li><b>Version control:</b> Inspect changes and repository history.</li>
+                    <li><b>External tools:</b> Retrieve information from configured services.</li>
+                </ul>
+
+                <p>
+                    Available tools depend on the agent, its configuration,
+                    and the permissions granted by the user.
+                </p>
+
+                <div class="callout">
+                    <b>Good practice:</b> Start with read-only access when
+                    exploring an unfamiliar project. Review commands that
+                    modify files, install dependencies, or access external
+                    services before approving them.
+                </div>
+            </section>
+
+            <section id="s2">
+                <h2>3. Memory and context</h2>
+
+                <p>
+                    Context is the information available to an agent while
+                    it works. It may include your request, conversation
+                    history, relevant source files, project instructions,
+                    and tool results.
+                </p>
+
+                <p>
+                    Memory refers to information retained for later use.
+                    Some agents support persistent memory, while others
+                    depend on the current conversation or instructions
+                    stored in project files.
+                </p>
+
+                <ul>
+                    <li>Provide a clear goal and relevant file paths.</li>
+                    <li>Include exact error messages when debugging.</li>
+                    <li>Explain project conventions and restrictions.</li>
+                    <li>Keep unrelated information out of the task.</li>
+                    <li>Never include secrets or credentials unnecessarily.</li>
+                </ul>
+
+                <div class="callout">
+                    <b>Context has limits:</b> Do not assume an agent
+                    remembers every previous instruction. Restate important
+                    requirements when starting a new task.
+                </div>
+            </section>
+
+            <section id="s3">
+                <h2>4. Planning and execution</h2>
+
+                <p>
+                    A plan divides a larger goal into smaller actions
+                    that can be completed and checked independently.
+                    This makes changes easier to understand and review.
+                </p>
+
+                <ol>
+                    <li>Inspect the relevant project structure.</li>
+                    <li>Identify the expected behavior and constraints.</li>
+                    <li>Choose the smallest useful change.</li>
+                    <li>Implement the change using existing conventions.</li>
+                    <li>Run relevant checks and inspect the results.</li>
+                    <li>Review the final changes before accepting them.</li>
+                </ol>
+
+                <p>
+                    Plans are not fixed instructions. New evidence may
+                    reveal that an earlier assumption was wrong, requiring
+                    the agent to revise its approach.
+                </p>
+
+                <div class="callout">
+                    <b>Good practice:</b> Ask the agent to explain its
+                    proposed approach before making broad or difficult
+                    to reverse changes.
+                </div>
+            </section>
+
+            <section id="s4">
+                <h2>5. Failure modes and reliable systems</h2>
+
+                <p>
+                    Agents can misunderstand requirements, make incorrect
+                    assumptions, encounter unavailable tools, or produce
+                    changes that appear correct but fail under testing.
+                    Reliable workflows account for these possibilities.
+                </p>
+
+                <h3>Incorrect assumptions</h3>
+                <p>
+                    Check important claims against the source code,
+                    documentation, or actual tool output.
+                </p>
+
+                <h3>Repeated failures</h3>
+                <p>
+                    If the same action fails repeatedly, investigate the
+                    cause instead of retrying without new information.
+                    Stop and request help when progress is blocked.
+                </p>
+
+                <h3>Unsafe actions</h3>
+                <p>
+                    Restrict permissions to what the task requires.
+                    Require human approval for destructive commands,
+                    sensitive data access, and significant external changes.
+                </p>
+
+                <h3>Incomplete verification</h3>
+                <p>
+                    A successful command does not guarantee correct
+                    behavior. Run appropriate tests and review the
+                    resulting changes against the requirements.
+                </p>
+
+                <h3>Untrusted instructions</h3>
+                <p>
+                    Text retrieved from websites, files, or tool results
+                    may contain misleading instructions. Treat retrieved
+                    content as information rather than automatic permission
+                    to perform additional actions.
+                </p>
+
+                <div class="callout">
+                    <b>Reliable agents need boundaries:</b> Clear goals,
+                    limited permissions, meaningful checks, stopping
+                    conditions, and human review help reduce mistakes.
+                </div>
+            </section>
+
+            <section id="s5">
+                <h2>6. Worked example: fixing a failing test</h2>
+
+                <p>
+                    Imagine a project has a failing test because an empty
+                    username is accepted during registration.
+                </p>
+
+                <ol>
+                    <li>
+                        <b>Understand:</b> Read the failing test and
+                        confirm that empty usernames should be rejected.
+                    </li>
+                    <li>
+                        <b>Decide:</b> Locate the registration validation
+                        code before making changes.
+                    </li>
+                    <li>
+                        <b>Act:</b> Update the validation to reject empty
+                        usernames while preserving valid input behavior.
+                    </li>
+                    <li>
+                        <b>Observe:</b> Run the failing test again and
+                        inspect its output.
+                    </li>
+                    <li>
+                        <b>Continue:</b> Check related cases, such as
+                        whitespace-only usernames, against the requirements.
+                    </li>
+                    <li>
+                        <b>Finish:</b> Run relevant regression tests,
+                        review the diff, and report the results.
+                    </li>
+                </ol>
+
+                <p>
+                    If a test still fails, the agent should inspect the
+                    new evidence and revise its approach. It should not
+                    remove a valid test simply to report success.
+                </p>
+
+                <div class="callout">
+                    <b>The takeaway:</b> A useful agent workflow combines
+                    actions with evidence. Each iteration should move
+                    the task closer to a verified result.
+                </div>
+            </section>
+
+            <p class="source">
+                Last verified: December 2026.
+            </p>
+
+            <p>
+                <a class="back" href="index.html">← Back to all guides</a>
+            </p>
+
+        </article>
+    </main>
+
+    <footer>
+        <a class="brand" href="index.html">
+            <i aria-hidden="true">A</i> AI Agents Guide
+        </a>
+        <span>
+            Independent learning resource · Verify commands with official documentation.
+        </span>
+    </footer>
+</body>
+</html>

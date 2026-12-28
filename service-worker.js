@@ -1,9 +1,10 @@
 const CACHE_PREFIX = 'ai-agents-guide-';
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v3`;
 
 const ASSETS = [
     './',
     './index.html',
+    './concepts.html',
     './codex.html',
     './claude-code.html',
     './hermes.html',

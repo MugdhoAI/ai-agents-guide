@@ -40,6 +40,8 @@ If you want a free way to start using AI for coding, begin with the Freebuff gui
 
 ## Core concepts
 
+[Read the Core Concepts guide](https://mugdhoai.github.io/ai-agents-guide/concepts.html)
+
 ### Agent fundamentals
 
 The guide covers the building blocks behind agent systems:
