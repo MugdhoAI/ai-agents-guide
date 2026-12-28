@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'ai-agents-guide-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 
 const ASSETS = [
     './',
@@ -49,7 +49,10 @@ self.addEventListener('fetch', event => {
 
     if (request.method !== 'GET') return;
 
-    if (!assetURLs.has(request.url)) return;
+    const url = new URL(request.url);
+    url.search = '';
+
+    if (!assetURLs.has(url.href)) return;
 
     event.respondWith(
         (async () => {
@@ -62,7 +65,7 @@ self.addEventListener('fetch', event => {
 
                 if (response.ok) {
                     try {
-                        await cache.put(request, response.clone());
+                        await cache.put(url.href, response.clone());
                     } catch {
                         // Cache failures must not block online content.
                     }
@@ -70,7 +73,7 @@ self.addEventListener('fetch', event => {
 
                 return response;
             } catch {
-                return await cache.match(request) || Response.error();
+                return await cache.match(url.href) || Response.error();
             }
         })()
     );

@@ -522,6 +522,7 @@ function loadWorker() {
                 return [
                     'ai-agents-guide-v0',
                     'ai-agents-guide-v1',
+                    'ai-agents-guide-v2',
                     'unrelated-app-v1'
                 ];
             },
@@ -556,7 +557,7 @@ test('service worker precaches all essential resources', async () => {
     await pending;
 
     assert.deepStrictEqual(worker.opened, [
-        'ai-agents-guide-v1'
+        'ai-agents-guide-v2'
     ]);
 
     const expected = [
@@ -596,7 +597,8 @@ test('activation deletes only outdated guide caches', async () => {
     await pending;
 
     assert.deepStrictEqual(worker.deleted, [
-        'ai-agents-guide-v0'
+        'ai-agents-guide-v0',
+        'ai-agents-guide-v1'
     ]);
 
     assert.ok(worker.isClaimed());
@@ -628,7 +630,8 @@ function loadFetchWorker({ offline = false } = {}) {
         caches: {
             async open() {
                 return {
-                    async match() {
+                    async match(request) {
+                        assert.ok(!new URL(request).search);
                         return cachedResponse;
                     },
                     async put(request, response) {
@@ -707,4 +710,45 @@ test('service worker ignores third-party and non-GET requests', () => {
             }
         });
     }
+});
+test('offline requests with query parameters return cached content', async () => {
+    const worker = loadFetchWorker({ offline: true });
+    let pending;
+
+    worker.handlers.fetch({
+        request: {
+            method: 'GET',
+            url: 'https://example.com/ai-agents-guide/index.html?utm_source=chatgpt.com'
+        },
+        respondWith(promise) {
+            pending = promise;
+        }
+    });
+
+    assert.ok(pending);
+    assert.strictEqual(await pending, worker.cachedResponse);
+    assert.strictEqual(worker.writes.length, 0);
+});
+
+test('online requests with query parameters use normalized cache keys', async () => {
+    const worker = loadFetchWorker();
+    let pending;
+
+    worker.handlers.fetch({
+        request: {
+            method: 'GET',
+            url: 'https://example.com/ai-agents-guide/index.html?utm_source=chatgpt.com'
+        },
+        respondWith(promise) {
+            pending = promise;
+        }
+    });
+
+    assert.ok(pending);
+    assert.strictEqual(await pending, worker.freshResponse);
+    assert.strictEqual(worker.writes.length, 1);
+    assert.strictEqual(
+        worker.writes[0].request,
+        'https://example.com/ai-agents-guide/index.html'
+    );
 });
