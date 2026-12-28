@@ -380,7 +380,7 @@ test('each guide links to the previous and next guide', () => {
 });
 
 test('every page has a favicon, theme colour, and share metadata', () => {
-    const pages = ['index.html', 'codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html', '404.html'];
+    const pages = ['index.html', 'concepts.html', 'codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html', '404.html'];
     const titles = new Set();
     for (const file of pages) {
         const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
@@ -398,7 +398,7 @@ test('every page has a favicon, theme colour, and share metadata', () => {
 });
 
 test('pages carry basic accessibility semantics', () => {
-    const pages = ['index.html', 'codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html', '404.html'];
+    const pages = ['index.html', 'concepts.html', 'codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html', '404.html'];
     for (const file of pages) {
         const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
         assert.ok(!/<button(?![^>]*type=)/.test(html), `${file} buttons declare their type`);
@@ -523,6 +523,7 @@ function loadWorker() {
                     'ai-agents-guide-v0',
                     'ai-agents-guide-v1',
                     'ai-agents-guide-v2',
+                    'ai-agents-guide-v3',
                     'unrelated-app-v1'
                 ];
             },
@@ -557,12 +558,13 @@ test('service worker precaches all essential resources', async () => {
     await pending;
 
     assert.deepStrictEqual(worker.opened, [
-        'ai-agents-guide-v2'
+        'ai-agents-guide-v3'
     ]);
 
     const expected = [
         './',
         './index.html',
+        './concepts.html',
         './codex.html',
         './claude-code.html',
         './hermes.html',
@@ -598,7 +600,8 @@ test('activation deletes only outdated guide caches', async () => {
 
     assert.deepStrictEqual(worker.deleted, [
         'ai-agents-guide-v0',
-        'ai-agents-guide-v1'
+        'ai-agents-guide-v1',
+        'ai-agents-guide-v2'
     ]);
 
     assert.ok(worker.isClaimed());
@@ -751,4 +754,87 @@ test('online requests with query parameters use normalized cache keys', async ()
         worker.writes[0].request,
         'https://example.com/ai-agents-guide/index.html'
     );
+});
+test('every page links to the core concepts guide in primary navigation', () => {
+    const pages = [
+        'index.html',
+        'concepts.html',
+        'codex.html',
+        'claude-code.html',
+        'hermes.html',
+        'freebuff.html',
+        '404.html'
+    ];
+
+    for (const file of pages) {
+        const html = fs.readFileSync(
+            path.join(__dirname, '..', file), 'utf8'
+        );
+
+        const nav = html.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/);
+
+        assert.ok(nav, `${file} has navigation`);
+        assert.ok(
+            nav[0].includes('href="concepts.html"'),
+            `${file} links to core concepts`
+        );
+    }
+});
+
+test('core concepts page covers the required topics', () => {
+    const html = fs.readFileSync(
+        path.join(__dirname, '..', 'concepts.html'), 'utf8'
+    );
+
+    const topics = [
+        'The agent loop',
+        'Tools',
+        'Memory and context',
+        'Planning and execution',
+        'Failure modes',
+        'Worked example'
+    ];
+
+    for (const topic of topics) {
+        assert.ok(html.includes(topic), `missing topic: ${topic}`);
+    }
+
+    assert.ok(html.includes('href="concepts.html" aria-current="page"'));
+    assert.ok(html.includes('Last verified:'));
+    assert.ok(html.includes('href="index.html"'));
+});
+
+test('core concepts table of contents points to existing sections', () => {
+    const html = fs.readFileSync(
+        path.join(__dirname, '..', 'concepts.html'), 'utf8'
+    );
+
+    const toc = html.match(/<aside\b[^>]*>[\s\S]*?<\/aside>/);
+    assert.ok(toc, 'table of contents exists');
+
+    const links = [...toc[0].matchAll(/href="#([^"]+)"/g)];
+    assert.strictEqual(links.length, 6);
+
+    for (const [, id] of links) {
+        assert.ok(
+            html.includes(`id="${id}"`),
+            `missing section: ${id}`
+        );
+    }
+});
+
+test('homepage, README and sitemap link to the core concepts guide', () => {
+    const root = path.join(__dirname, '..');
+    const home = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+    const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
+
+    const url = 'https://mugdhoai.github.io/ai-agents-guide/concepts.html';
+
+    assert.ok(
+        /href="concepts.html"[^>]*>Read the core concepts/.test(home),
+        'homepage concepts button'
+    );
+    assert.ok(readme.includes(url), 'README link');
+    assert.ok(sitemap.includes(`<loc>${url}</loc>`), 'sitemap entry');
 });
