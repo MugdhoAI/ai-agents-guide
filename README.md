@@ -20,6 +20,7 @@ The live guide currently includes:
 * OpenAI Codex
 * Claude Code
 * Hermes
+* Gemini CLI
 
 Freebuff is a free option covered by the guide. The other sections document separate agents and their own setup, including any required accounts, plans, or providers.
 
@@ -31,6 +32,7 @@ Freebuff is a free option covered by the guide. The other sections document sepa
 | [OpenAI Codex](https://mugdhoai.github.io/ai-agents-guide/codex.html) | All ChatGPT plans, including Free and Go, or separately billed API access. Codex Cloud requires an eligible paid plan | CLI, desktop app, IDE extension, and web | You already have a ChatGPT plan and want approval and sandbox controls |
 | [Claude Code](https://mugdhoai.github.io/ai-agents-guide/claude-code.html) | Claude Pro, Max, Ultra, eligible Team or Enterprise access, Claude Console, or a supported cloud provider. Claude Free excludes Claude Code | Terminal on macOS, Windows, Linux, and WSL. Desktop on macOS, Windows, and Linux (beta) | You want a terminal agent with project context files and permission controls |
 | [Hermes Agent](https://mugdhoai.github.io/ai-agents-guide/hermes.html) | Local model, supported provider, or Nous Portal subscription. Interactive setup may offer a one-time free start per OS user. Minimum context is 64K tokens | CLI and desktop, locally or on remote infrastructure | You want one agent that can switch model providers and add skills, memory, and gateways |
+| [Gemini CLI](https://mugdhoai.github.io/ai-agents-guide/gemini-cli.html) | Unpaid Gemini API key free tier (250 Flash requests/day), paid Gemini API key, Vertex AI, or Gemini Code Assist Standard/Enterprise | Terminal on Windows, macOS, and Linux (Node.js 20+), plus Cloud Shell and Cloud Workstations | You want an open-source terminal agent with Google Search grounding, MCP support, and `GEMINI.md` context |
 
 Limits and plan details change over time, so confirm the current terms on the official source linked from each guide before you rely on them.
 

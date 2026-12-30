@@ -369,7 +369,7 @@ test('the table of contents highlights the section being read', () => {
 });
 
 test('each guide links to the previous and next guide', () => {
-    const order = ['freebuff.html', 'codex.html', 'claude-code.html', 'hermes.html'];
+    const order = ['freebuff.html', 'codex.html', 'claude-code.html', 'hermes.html', 'gemini-cli.html'];
     order.forEach((file, i) => {
         const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
         const prev = i > 0 ? order[i - 1] : 'index.html';
@@ -380,7 +380,7 @@ test('each guide links to the previous and next guide', () => {
 });
 
 test('every page has a favicon, theme colour, and share metadata', () => {
-    const pages = ['index.html', 'concepts.html', 'codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html', '404.html'];
+    const pages = ['index.html', 'concepts.html', 'codex.html', 'claude-code.html', 'hermes.html', 'gemini-cli.html', 'freebuff.html', '404.html'];
     const titles = new Set();
     for (const file of pages) {
         const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
@@ -398,7 +398,7 @@ test('every page has a favicon, theme colour, and share metadata', () => {
 });
 
 test('pages carry basic accessibility semantics', () => {
-    const pages = ['index.html', 'concepts.html', 'codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html', '404.html'];
+    const pages = ['index.html', 'concepts.html', 'codex.html', 'claude-code.html', 'hermes.html', 'gemini-cli.html', 'freebuff.html', '404.html'];
     for (const file of pages) {
         const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
         assert.ok(!/<button(?![^>]*type=)/.test(html), `${file} buttons declare their type`);
@@ -568,6 +568,7 @@ test('service worker precaches all essential resources', async () => {
         './codex.html',
         './claude-code.html',
         './hermes.html',
+        './gemini-cli.html',
         './freebuff.html',
         './404.html',
         './style.css',
@@ -762,6 +763,7 @@ test('every page links to the core concepts guide in primary navigation', () => 
         'codex.html',
         'claude-code.html',
         'hermes.html',
+        'gemini-cli.html',
         'freebuff.html',
         '404.html'
     ];
@@ -837,4 +839,93 @@ test('homepage, README and sitemap link to the core concepts guide', () => {
     );
     assert.ok(readme.includes(url), 'README link');
     assert.ok(sitemap.includes(`<loc>${url}</loc>`), 'sitemap entry');
+});
+
+test('every page links to the Gemini CLI guide in primary navigation', () => {
+    const pages = [
+        'index.html',
+        'concepts.html',
+        'codex.html',
+        'claude-code.html',
+        'hermes.html',
+        'gemini-cli.html',
+        'freebuff.html',
+        '404.html'
+    ];
+
+    for (const file of pages) {
+        const html = fs.readFileSync(
+            path.join(__dirname, '..', file), 'utf8'
+        );
+
+        const nav = html.match(/<nav\b[^>]*>[\s\S]*?<\/nav>/);
+
+        assert.ok(nav, `${file} has navigation`);
+        assert.ok(
+            nav[0].includes('href="gemini-cli.html"'),
+            `${file} links to Gemini CLI`
+        );
+    }
+});
+
+test('Gemini CLI guide table of contents points to existing sections', () => {
+    const html = fs.readFileSync(
+        path.join(__dirname, '..', 'gemini-cli.html'), 'utf8'
+    );
+
+    const toc = html.match(/<aside\b[^>]*>[\s\S]*?<\/aside>/);
+    assert.ok(toc, 'table of contents exists');
+
+    const links = [...toc[0].matchAll(/href="#([^"]+)"/g)];
+    assert.strictEqual(links.length, 8);
+
+    for (const [, id] of links) {
+        assert.ok(
+            html.includes(`id="${id}"`),
+            `missing section: ${id}`
+        );
+    }
+
+    assert.ok(html.includes('href="gemini-cli.html" aria-current="page"'));
+    assert.ok(html.includes('Last verified:'));
+    assert.ok(html.includes('GEMINI.md'));
+});
+
+test('homepage, README and sitemap link to the Gemini CLI guide', () => {
+    const root = path.join(__dirname, '..');
+    const home = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
+    const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
+
+    const url = 'https://mugdhoai.github.io/ai-agents-guide/gemini-cli.html';
+
+    assert.ok(
+        /class="card c4" href="gemini-cli.html"/.test(home),
+        'homepage Gemini CLI card'
+    );
+    assert.ok(readme.includes(url), 'README link');
+    assert.ok(sitemap.includes(`<loc>${url}</loc>`), 'sitemap entry');
+});
+
+test('agent guide code blocks have descriptive, unique labels', () => {
+    const root = path.join(__dirname, '..');
+    const pages = ['codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html'];
+
+    for (const page of pages) {
+        const html = fs.readFileSync(path.join(root, page), 'utf8');
+        const preCount = [...html.matchAll(/<pre\b/g)].length;
+        const labels = [...html.matchAll(/<pre\b[^>]*\baria-label="([^"]*)"/g)]
+            .map(([, label]) => label);
+
+        assert.strictEqual(labels.length, preCount, `${page}: every code block needs an aria-label`);
+        assert.ok(
+            labels.every((label) => label !== 'Code sample'),
+            `${page}: generic code sample labels are not descriptive`
+        );
+        assert.strictEqual(
+            new Set(labels).size,
+            labels.length,
+            `${page}: code block labels must be unique`
+        );
+    }
 });
