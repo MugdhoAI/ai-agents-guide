@@ -8,6 +8,7 @@ const ASSETS = [
     './codex.html',
     './claude-code.html',
     './hermes.html',
+    './gemini-cli.html',
     './freebuff.html',
     './404.html',
     './style.css',

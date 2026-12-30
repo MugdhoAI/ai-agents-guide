@@ -35,5 +35,5 @@ jobs:
       - name: Check internal links in pages and docs
         uses: lycheeverse/lychee-action@v2
         with:
-          args: --offline --no-progress index.html codex.html claude-code.html hermes.html freebuff.html 404.html README.md CONTRIBUTING.md
+          args: --offline --no-progress index.html codex.html claude-code.html hermes.html gemini-cli.html freebuff.html 404.html README.md CONTRIBUTING.md
           fail: true
