@@ -934,6 +934,7 @@ test('every page footer links to the GitHub repository', () => {
         'index.html',
         'concepts.html',
         'codex.html',
+        'gemini-cli.html',
         'claude-code.html',
         'hermes.html',
         'freebuff.html',
