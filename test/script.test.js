@@ -906,3 +906,26 @@ test('homepage, README and sitemap link to the Gemini CLI guide', () => {
     assert.ok(readme.includes(url), 'README link');
     assert.ok(sitemap.includes(`<loc>${url}</loc>`), 'sitemap entry');
 });
+
+test('agent guide code blocks have descriptive, unique labels', () => {
+    const root = path.join(__dirname, '..');
+    const pages = ['codex.html', 'claude-code.html', 'hermes.html', 'freebuff.html'];
+
+    for (const page of pages) {
+        const html = fs.readFileSync(path.join(root, page), 'utf8');
+        const preCount = [...html.matchAll(/<pre\b/g)].length;
+        const labels = [...html.matchAll(/<pre\b[^>]*\baria-label="([^"]*)"/g)]
+            .map(([, label]) => label);
+
+        assert.strictEqual(labels.length, preCount, `${page}: every code block needs an aria-label`);
+        assert.ok(
+            labels.every((label) => label !== 'Code sample'),
+            `${page}: generic code sample labels are not descriptive`
+        );
+        assert.strictEqual(
+            new Set(labels).size,
+            labels.length,
+            `${page}: code block labels must be unique`
+        );
+    }
+});
