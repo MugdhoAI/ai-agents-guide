@@ -40,8 +40,13 @@ function makeElement() {
         focused: false,
         children: [],
         style: {},
-        appendChild(child) { this.children.push(child); },
-        remove() { this.removed = true; },
+        appendChild(child) { child.parent = this; this.children.push(child); },
+        remove() {
+            this.removed = true;
+            if (this.parent && this.parent.children) {
+                this.parent.children = this.parent.children.filter((c) => c !== this);
+            }
+        },
         select() { this.selected = true; },
         addEventListener(type, fn) {
             (this.listeners[type] = this.listeners[type] || []).push(fn);
@@ -81,6 +86,18 @@ function loadPage(storage, options = {}) {
     promptBlock.querySelector = (sel) => ({ '.copy-prompt': promptBtn, p: promptText })[sel] || null;
     const tocLinks = [];
     const sections = {};
+    let searchElements = null;
+    if (options.search) {
+        const searchInput = makeElement(); searchInput.value = '';
+        const searchResults = makeElement(); searchResults.setAttribute('hidden', '');
+        const searchClear = makeElement(); searchClear.setAttribute('hidden', '');
+        const searchStatus = makeElement();
+        sections['guide-search'] = searchInput;
+        sections['search-results'] = searchResults;
+        sections['search-clear'] = searchClear;
+        sections['search-status'] = searchStatus;
+        searchElements = { searchInput, searchResults, searchClear, searchStatus };
+    }
     if (options.toc) {
         for (const id of ['s0', 's1']) {
             const link = makeElement();
@@ -150,7 +167,9 @@ function loadPage(storage, options = {}) {
         sandbox.navigator.serviceWorker = options.serviceWorker;
     }
     if (options.protocol) {
-        sandbox.location = { protocol: options.protocol };
+        sandbox.location = { protocol: options.protocol, href: '' };
+    } else if (options.search) {
+        sandbox.location = { protocol: 'file:', href: '' };
     }
     if (options.console) {
         sandbox.console = options.console;
@@ -171,7 +190,7 @@ function loadPage(storage, options = {}) {
         for (const fn of wideListeners) fn({ matches: wide });
     };
     const intersect = (id) => observerCallback([{ isIntersecting: true, target: sections[id] }]);
-    return { body, nav, theme, menubtn, navLink, documentListeners, copyBtn, promptBtn, timers, copied, loadError, setSystemDark, setWide, tocLinks, observed, intersect };
+    return { body, nav, theme, menubtn, navLink, documentListeners, copyBtn, promptBtn, timers, copied, loadError, setSystemDark, setWide, tocLinks, observed, intersect, searchElements, sandbox };
 }
 
 function memoryStorage(initial = {}) {
@@ -927,5 +946,78 @@ test('agent guide code blocks have descriptive, unique labels', () => {
             labels.length,
             `${page}: code block labels must be unique`
         );
+    }
+});
+
+test('client-side search finds prompts across multiple guides with working links', () => {
+    const page = loadPage(memoryStorage(), { search: true });
+    assert.strictEqual(page.loadError, null);
+    const { searchInput, searchResults, searchClear, searchStatus } = page.searchElements;
+
+    searchInput.value = 'debug';
+    for (const fn of searchInput.listeners.input || []) fn();
+
+    assert.strictEqual(searchResults.getAttribute('hidden'), null);
+    assert.strictEqual(searchClear.getAttribute('hidden'), null);
+    assert.strictEqual(searchInput.getAttribute('aria-expanded'), 'true');
+
+    const hrefs = searchResults.children.map((node) => node.getAttribute('href'));
+    assert.ok(hrefs.includes('freebuff.html#s4'), 'includes Freebuff prompt link');
+    assert.ok(hrefs.includes('codex.html#s4'), 'includes Codex prompt link');
+    assert.ok(hrefs.includes('claude-code.html#s4'), 'includes Claude Code prompt link');
+    assert.ok(hrefs.includes('hermes.html#s4'), 'includes Hermes prompt link');
+    assert.ok(hrefs.includes('gemini-cli.html#s4'), 'includes Gemini CLI prompt link');
+    assert.ok(searchStatus.textContent.includes('results for debug'));
+});
+
+test('client-side search matches install, errors, empty state, and keyboard controls', () => {
+    const page = loadPage(memoryStorage(), { search: true });
+    const { searchInput, searchResults, searchClear, searchStatus } = page.searchElements;
+
+    searchInput.value = 'CLAUDE.md';
+    for (const fn of searchInput.listeners.input || []) fn();
+    const claudeHrefs = searchResults.children.map((node) => node.getAttribute('href'));
+    assert.ok(claudeHrefs.includes('claude-code.html#s7'), 'finds CLAUDE.md section');
+
+    // Empty state for unmatched query
+    searchInput.value = 'zzzznotfound';
+    for (const fn of searchInput.listeners.input || []) fn();
+    assert.strictEqual(searchResults.children.length, 1);
+    assert.strictEqual(searchResults.children[0].className, 'search-empty');
+    assert.ok(searchStatus.textContent.includes('No results found'));
+
+    // Restore results and test keyboard ArrowDown / ArrowUp / Enter / Escape
+    searchInput.value = 'codex not found';
+    for (const fn of searchInput.listeners.input || []) fn();
+    const links = searchResults.children;
+    assert.ok(links.length >= 1);
+    assert.strictEqual(links[0].getAttribute('href'), 'codex.html#s5');
+
+    for (const fn of searchInput.listeners.keydown || []) fn({ key: 'ArrowDown' });
+    assert.ok(links[0].focused, 'ArrowDown focuses first result');
+
+    for (const fn of searchInput.listeners.keydown || []) fn({ key: 'Enter' });
+    assert.strictEqual(page.sandbox.location.href, 'codex.html#s5');
+
+    for (const fn of searchInput.listeners.keydown || []) fn({ key: 'Escape' });
+    assert.strictEqual(searchInput.value, '');
+    assert.strictEqual(searchResults.getAttribute('hidden'), '');
+    assert.strictEqual(searchClear.getAttribute('hidden'), '');
+    assert.strictEqual(searchInput.getAttribute('aria-expanded'), 'false');
+    assert.ok(searchInput.focused, 'Escape returns focus to input');
+    assert.strictEqual(searchStatus.textContent, 'Search cleared');
+});
+
+test('all client-side search index targets resolve to existing files and section IDs', () => {
+    const root = path.join(__dirname, '..');
+    const urlMatches = [...source.matchAll(/url:'([^']+)'/g)].map(([, u]) => u);
+    assert.ok(urlMatches.length >= 60, 'expected full guide search index');
+
+    for (const target of urlMatches) {
+        const [file, hash] = target.split('#');
+        const html = fs.readFileSync(path.join(root, file), 'utf8');
+        if (hash) {
+            assert.ok(html.includes(`id="${hash}"`), `${target} missing anchor id="${hash}"`);
+        }
     }
 });
