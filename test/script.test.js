@@ -1021,3 +1021,65 @@ test('all client-side search index targets resolve to existing files and section
         }
     }
 });
+
+test('homepage comparison table contains all four agent guides', () => {
+    const html = fs.readFileSync(
+        path.join(__dirname, '..', 'index.html'),
+        'utf8'
+    );
+
+    // Check that the comparison section exists
+    const comparison = html.match(
+        /<section\b(?=[^>]*\bid="comparison")[^>]*>[\s\S]*?<\/section>/
+    );
+
+    assert.ok(comparison, 'comparison section exists');
+
+    const table = comparison[0];
+
+    // Check table headings
+    const headings = [
+        'Guide',
+        'Cost and access',
+        'Where it runs',
+        'Start here if'
+    ];
+
+    for (const heading of headings) {
+        assert.ok(
+            table.includes(heading),
+            `comparison table is missing heading: ${heading}`
+        );
+    }
+
+    // Check all four agent links
+    const agents = [
+        ['Freebuff', 'freebuff.html'],
+        ['OpenAI Codex', 'codex.html'],
+        ['Claude Code', 'claude-code.html'],
+        ['Hermes Agent', 'hermes.html']
+    ];
+
+    for (const [name, link] of agents) {
+        assert.ok(
+            table.includes(`href="${link}"`),
+            `comparison table is missing link for ${name}`
+        );
+
+        assert.ok(
+            table.includes(name),
+            `comparison table is missing ${name}`
+        );
+    }
+
+    // Ensure exactly four agent links are present
+    const links = [
+        ...table.matchAll(/href="(?:freebuff|codex|claude-code|hermes)\.html"/g)
+    ];
+
+    assert.strictEqual(
+        links.length,
+        4,
+        'comparison table should contain exactly four agent links'
+    );
+});
