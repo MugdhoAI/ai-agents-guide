@@ -979,6 +979,9 @@ test('every page footer links to the GitHub repository', () => {
             footer[0].includes(`href="${repositoryUrl}"`),
             `${file} footer links to GitHub`
         );
+    }
+});
+        
 
 test('client-side search finds prompts across multiple guides with working links', () => {
     const page = loadPage(memoryStorage(), { search: true });
