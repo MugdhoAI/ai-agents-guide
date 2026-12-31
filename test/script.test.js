@@ -948,6 +948,40 @@ test('agent guide code blocks have descriptive, unique labels', () => {
         );
     }
 });
+test('every page footer links to the GitHub repository', () => {
+    const pages = [
+        'index.html',
+        'concepts.html',
+        'codex.html',
+        'gemini-cli.html',
+        'claude-code.html',
+        'hermes.html',
+        'freebuff.html',
+        '404.html'
+    ];
+
+    const repositoryUrl =
+        'https://github.com/MugdhoAI/ai-agents-guide';
+
+    for (const file of pages) {
+        const html = fs.readFileSync(
+            path.join(__dirname, '..', file),
+            'utf8'
+        );
+
+        const footer = html.match(
+            /<footer\b[^>]*>[\s\S]*?<\/footer>/
+        );
+
+        assert.ok(footer, `${file} has a footer`);
+
+        assert.ok(
+            footer[0].includes(`href="${repositoryUrl}"`),
+            `${file} footer links to GitHub`
+        );
+    }
+});
+        
 
 test('client-side search finds prompts across multiple guides with working links', () => {
     const page = loadPage(memoryStorage(), { search: true });
