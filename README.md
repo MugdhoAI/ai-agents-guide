@@ -174,10 +174,10 @@ The guide is a static site with no build step. Serve the folder and open it in a
 python3 -m http.server 8000
 ```
 
-Then open http://localhost:8000. The page script has a test suite (Node.js 18 or newer):
+Then open http://localhost:8000. The project has a test suite (Node.js 18 or newer):
 
 ```bash
-node test/script.test.js
+node --test
 ```
 
 The theme toggle remembers your choice. With no saved choice, the site follows your system dark or light preference, including live changes. Guide pages highlight the current section in the table of contents, link to the previous and next guide, and print cleanly.
