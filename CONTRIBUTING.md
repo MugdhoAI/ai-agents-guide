@@ -35,7 +35,7 @@ Questions about an issue belong in that issue. Ask before guessing.
 
 ## Working locally
 
-You need Git and any modern browser. Node.js 18 or newer is needed only to run the tests.
+You need Git and any modern browser. Python 3 can serve the site locally. Node.js 18 or newer is needed to run the tests.
 
 ```bash
 git clone https://github.com/<your-username>/ai-agents-guide.git
@@ -44,6 +44,8 @@ python3 -m http.server 8000
 ```
 
 Then open http://localhost:8000 in your browser. Opening `index.html` as a file also works for a quick look, but a local server matches how GitHub Pages serves the site.
+
+On Windows, if `python3` is unavailable, try `py -3 -m http.server 8000`. If port 8000 is already in use, run the server on another port, such as `python3 -m http.server 8001`, and open http://localhost:8001 instead. Press Ctrl+C in the terminal to stop the server.
 
 Run the tests before and after your change:
 
