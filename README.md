@@ -186,6 +186,10 @@ The theme toggle remembers your choice. With no saved choice, the site follows y
 
 This repository is an evolving guide. New material will be added as the tools and practices covered here change.
 
+## Contributing
+
+Contributions are welcome, including Winter of Code Social (WOCS) contributions. Start with the [labelled issues](https://github.com/MugdhoAI/ai-agents-guide/issues?q=is%3Aissue+is%3Aopen+label%3Awocs), star this repository, follow [@MugdhoAI](https://github.com/MugdhoAI), and wait for assignment before starting work. Read [CONTRIBUTING.md](CONTRIBUTING.md) for claiming rules, setup, tests, and the AI assistance policy.
+
 ## License
 
 MIT
