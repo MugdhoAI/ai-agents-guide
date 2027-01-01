@@ -1022,7 +1022,7 @@ test('all client-side search index targets resolve to existing files and section
     }
 });
 
-test('homepage comparison table contains all four agent guides', () => {
+test('homepage comparison table contains all five agent guides', () => {
     const html = fs.readFileSync(
         path.join(__dirname, '..', 'index.html'),
         'utf8'
@@ -1052,12 +1052,13 @@ test('homepage comparison table contains all four agent guides', () => {
         );
     }
 
-    // Check all four agent links
+    // Check all five agent links
     const agents = [
         ['Freebuff', 'freebuff.html'],
         ['OpenAI Codex', 'codex.html'],
         ['Claude Code', 'claude-code.html'],
-        ['Hermes Agent', 'hermes.html']
+        ['Hermes Agent', 'hermes.html'],
+        ['Gemini CLI', 'gemini-cli.html']
     ];
 
     for (const [name, link] of agents) {
@@ -1072,14 +1073,14 @@ test('homepage comparison table contains all four agent guides', () => {
         );
     }
 
-    // Ensure exactly four agent links are present
+    // Ensure exactly five agent links are present
     const links = [
-        ...table.matchAll(/href="(?:freebuff|codex|claude-code|hermes)\.html"/g)
+        ...table.matchAll(/href="(?:freebuff|codex|claude-code|hermes|gemini-cli)\.html"/g)
     ];
 
     assert.strictEqual(
         links.length,
-        4,
-        'comparison table should contain exactly four agent links'
+        5,
+        'comparison table should contain exactly five agent links'
     );
 });

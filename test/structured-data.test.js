@@ -31,12 +31,23 @@ test('home page describes the website and web page', () => {
   const page = readPage('index.html');
   const website = nodeOfType(page, 'WebSite');
   const webpage = nodeOfType(page, 'WebPage');
+  const itemList = nodeOfType(page, 'ItemList');
   assert.equal(website.name, 'AI Agents Guide');
   assert.equal(website.url, page.canonical);
   assert.equal(webpage.name, page.title);
   assert.equal(webpage.description, page.description);
   assert.equal(webpage.url, page.canonical);
   assert.equal(webpage.inLanguage, 'en');
+  assert.deepEqual(
+    itemList.itemListElement.map(({ position, url }) => ({ position, url })),
+    [
+      { position: 1, url: 'https://mugdhoai.github.io/ai-agents-guide/claude-code.html' },
+      { position: 2, url: 'https://mugdhoai.github.io/ai-agents-guide/codex.html' },
+      { position: 3, url: 'https://mugdhoai.github.io/ai-agents-guide/freebuff.html' },
+      { position: 4, url: 'https://mugdhoai.github.io/ai-agents-guide/hermes.html' },
+      { position: 5, url: 'https://mugdhoai.github.io/ai-agents-guide/gemini-cli.html' }
+    ]
+  );
 });
 
 for (const file of guides) {
