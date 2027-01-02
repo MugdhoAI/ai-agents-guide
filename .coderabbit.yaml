@@ -1,0 +1,142 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit is a second reviewer here. It comments, it never approves,
+# never applies labels, and never merges. The maintainer decides.
+language: en-US
+early_access: false
+inheritance: false
+tone_instructions: >-
+  Be direct and specific. Label severity Critical, Required, Optional, or Nit.
+  Show the exact fix. Prioritize factual accuracy, broken links, accessibility,
+  and security. Skip style and formatting, linters own those.
+reviews:
+  profile: chill
+  auto_approvals:
+    enabled: false
+    approve_on_skipped_review: false
+    allow_author_approval: false
+  high_level_summary: true
+  high_level_summary_in_walkthrough: true
+  review_status: true
+  review_details: false
+  collapse_walkthrough: true
+  sequence_diagrams: false
+  estimate_code_review_effort: true
+  assess_linked_issues: true
+  suggested_labels: false
+  auto_apply_labels: false
+  suggested_reviewers: false
+  auto_assign_reviewers: false
+  in_progress_fortune: false
+  poem: false
+  path_filters:
+    - "!assets/**/*.png"
+    - "!assets/**/*.jpg"
+    - "!assets/**/*.gif"
+    - "!**/*.lock"
+  path_instructions:
+    - path: "**/*.html"
+      instructions: |
+        This is a static guide site about AI coding agents. Review five
+        axes: correctness, readability, architecture, security,
+        performance. Flag factual claims about tools, models, pricing, or
+        features that are invented, stale, or unsupported by the page
+        itself. Flag broken internal links and anchors, missing or
+        duplicate ids, heading order breaks, images without alt text,
+        interactive elements without visible keyboard focus or accessible
+        names, and content that only works with a mouse. Flag inline event
+        handlers, unsanitized HTML insertion, and external scripts or
+        styles added without a clear reason. Code examples must be
+        runnable as shown. Do not comment on style or formatting.
+    - path: "script.js"
+      instructions: |
+        Flag XSS through innerHTML with untrusted or search derived text,
+        broken search behavior, keyboard traps, focus loss after dynamic
+        updates, event listeners that leak or duplicate on re-render, and
+        work that blocks first paint. Reduced motion preferences must be
+        respected. Require a test in test/ for behavior changes.
+    - path: "service-worker.js"
+      instructions: |
+        Flag cache version mistakes that serve stale pages forever,
+        caching of error responses, and fetch handlers that break offline
+        fallback or swallow network errors silently.
+    - path: "style.css"
+      instructions: |
+        Flag contrast failures, text that overflows or overlaps at narrow
+        widths, focus outlines removed without a replacement, and motion
+        that ignores prefers-reduced-motion. Do not comment on taste.
+    - path: "test/**/*"
+      instructions: |
+        Tests must assert exact expected behavior, cover the no results
+        and error cases, and not depend on network access or test order.
+    - path: ".github/**/*"
+      instructions: |
+        Workflow changes are security sensitive. Flag unpinned third party
+        actions, broad token permissions, secrets echoed to logs, and
+        pull_request_target combined with checking out untrusted code.
+    - path: "**/*.md"
+      instructions: |
+        Documentation must match the site. Flag invented claims, stale
+        commands, wrong file paths, and broken links.
+  slop_detection:
+    enabled: true
+    include_all_authors: false
+    label: "slop"
+  auto_review:
+    enabled: true
+    drafts: false
+    auto_incremental_review: true
+    auto_pause_after_reviewed_commits: 5
+    base_branches: []
+  pre_merge_checks:
+    override_requested_reviewers_only: true
+    title:
+      mode: warning
+      requirements: >-
+        Title states the actual change and page or component, concise and
+        specific. No fixed prefix is required.
+    description:
+      mode: warning
+    issue_assessment:
+      mode: warning
+    custom_checks:
+      - name: "Tests, issue link, AI disclosure"
+        mode: warning
+        uses_linked_issues: true
+        instructions: >-
+          Pass only if all three are present in the pull request body:
+          the tests or checks run with their result, a linked issue using
+          Closes, Fixes, or Resolves with the issue number when the change
+          addresses an issue, and an honest AI assistance disclosure when
+          AI tools were used. Fail and name exactly which item is missing.
+          A docs only change may state that no tests apply, with a reason.
+      - name: "Accuracy and accessibility"
+        mode: warning
+        uses_linked_issues: false
+        instructions: >-
+          If the diff changes guide content, pass only if new factual
+          claims name their source in the pull request body or the page,
+          and internal links added or changed point to pages and anchors
+          that exist. If the diff changes interactive elements, pass only
+          if keyboard focus and accessible names are addressed. If neither
+          applies, pass.
+  tools:
+    markdownlint:
+      enabled: false
+    languagetool:
+      enabled: false
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "CONTRIBUTING.md"
+      - "**/AGENTS.md"
+  learnings:
+    scope: local
+  issues:
+    scope: local
+  pull_requests:
+    scope: local
+  automatic_linking_mode: disabled
+chat:
+  auto_reply: true
+  allow_non_org_members: true
